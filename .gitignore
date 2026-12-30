@@ -1,0 +1,9 @@
+/target/
+/vendor/
+/dist/
+*.pdb
+*.log
+*.tmp
+.DS_Store
+.idea/
+.vscode/

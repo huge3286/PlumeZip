@@ -1,0 +1,413 @@
+import { Button, CheckBox, ComboBox, LineEdit, ListView, Palette } from "std-widgets.slint";
+
+component Caption inherits Text {
+    color: Palette.foreground;
+    font-size: 14px;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+component Actions inherits Rectangle {
+    in property <bool> dark;
+    in property <string> action;
+    in property <string> error;
+    in property <bool> ready: true;
+    callback submit();
+    callback dismiss();
+    height: 64px;
+    background: dark ? #242b34 : #f5f8fc;
+    Rectangle { y: 0; height: 1px; background: root.dark ? #394453 : #e0e7f0; }
+    HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-top: 15px;
+        padding-bottom: 15px;
+        spacing: 10px;
+        Caption {
+            text: root.error;
+            color: root.dark ? #ffa394 : #bf3024;
+            wrap: word-wrap;
+            font-size: 13px;
+            horizontal-stretch: 1;
+        }
+        Button {
+            primary: true;
+            enabled: root.ready;
+            text: root.action;
+            width: 100px;
+            clicked => { root.submit(); }
+        }
+        Button {
+            width: 82px;
+            text: "取消";
+            clicked => { root.dismiss(); }
+        }
+    }
+}
+
+export component PackWindow inherits Window {
+    title: "新建压缩包  —  PlumeZip";
+    icon: @image-url("../assets/logo.svg");
+    default-font-family: "Microsoft YaHei UI";
+    default-font-size: 14px;
+    background: dark ? #1a2029 : #ffffff;
+    preferred-width: 680px;
+    min-width: 620px;
+    preferred-height: 556px;
+    min-height: 498px;
+    in property <bool> dark;
+    in property <string> error;
+    in property <[string]> names;
+    in property <[string]> folders;
+    in property <[bool]> marked;
+    in property <int> marked-count;
+    in property <bool> hovering;
+    in-out property <string> dest <=> output.text;
+    in-out property <int> format-id <=> format.current-index;
+    in-out property <int> level-id <=> level.current-index;
+    in-out property <string> split-mb <=> volume.text;
+    in-out property <string> password <=> key.text;
+    in-out property <string> repeated <=> confirm.text;
+    in-out property <bool> hide-names <=> conceal.checked;
+    private property <bool> advanced: format-id == 0 || format-id == 1;
+    private property <color> muted: dark ? #b5c2d6 : #52647c;
+    private property <color> line: dark ? #3a4658 : #dce5f0;
+    callback add-files();
+    callback add-folder();
+    callback remove-files();
+    callback mark(int);
+    callback browse();
+    callback change-format(int);
+    callback submit();
+    callback dismiss();
+
+    init => { Palette.color-scheme = dark ? ColorScheme.dark : ColorScheme.light; }
+    changed dark => { Palette.color-scheme = dark ? ColorScheme.dark : ColorScheme.light; }
+    forward-focus: files;
+    FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Escape {
+                root.dismiss();
+                return accept;
+            }
+            if e.text == Key.Delete && root.marked-count > 0 && !output.has-focus && !key.has-focus && !confirm.has-focus && !volume.has-focus {
+                root.remove-files();
+                return accept;
+            }
+            return reject;
+        }
+        VerticalLayout {
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+                HorizontalLayout {
+                    height: 32px;
+                    spacing: 8px;
+                    Caption {
+                        text: "待压缩项目  (" + root.names.length + ")";
+                        font-weight: 600;
+                        font-size: 15px;
+                        horizontal-stretch: 1;
+                    }
+                    files := Button { text: "添加文件"; clicked => { root.add-files(); } }
+                    Button { text: "添加文件夹"; clicked => { root.add-folder(); } }
+                    Button {
+                        text: root.marked-count > 0 ? "移除 (" + root.marked-count + ")" : "移除";
+                        enabled: root.marked-count > 0;
+                        clicked => { root.remove-files(); }
+                    }
+                }
+                Rectangle {
+                    min-height: 108px;
+                    vertical-stretch: 1;
+                    border-color: root.hovering ? #207cf4 : root.line;
+                    border-radius: 6px;
+                    border-width: root.hovering ? 2px : 1px;
+                    clip: true;
+                    VerticalLayout {
+                        padding: 2px;
+                        Rectangle {
+                            height: 32px;
+                            background: root.dark ? #273141 : #f1f6fc;
+                            HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 18px;
+                                spacing: 8px;
+                                CheckBox {
+                                    enabled: root.names.length > 0;
+                                    checked: root.names.length > 0 && root.marked-count == root.names.length;
+                                    accessible-label: "全选";
+                                    toggled => { root.mark(-1); }
+                                }
+                                Caption { text: "名称"; width: 210px; color: root.muted; font-size: 13px; }
+                                Caption { text: "所在目录"; color: root.muted; font-size: 13px; }
+                            }
+                        }
+                        ListView {
+                            for name[i] in root.names: Rectangle {
+                                width: 100%;
+                                height: 32px;
+                                background: root.marked[i] ? (root.dark ? #1c426a : #e4f1ff)
+                                            : row.has-hover ? (root.dark ? #253445 : #f4f8fd) : transparent;
+                                HorizontalLayout {
+                                    padding-left: 10px;
+                                    padding-right: 6px;
+                                    spacing: 8px;
+                                    CheckBox {
+                                        checked: root.marked[i];
+                                        accessible-label: name;
+                                        toggled => { root.mark(i); }
+                                    }
+                                    Caption { text: name; width: 210px; }
+                                    Caption { text: root.folders[i]; color: root.muted; font-size: 13px; }
+                                }
+                                row := TouchArea { clicked => { root.mark(i); } }
+                            }
+                        }
+                    }
+                    if root.names.length == 0 || root.hovering: Rectangle {
+                        x: 2px; y: 34px;
+                        width: parent.width - 4px;
+                        height: parent.height - 36px;
+                        background: root.dark ? #1c2633 : #fafdff;
+                        Caption {
+                            text: root.hovering ? "松开以添加项目" : "将文件或文件夹拖到这里";
+                            color: root.muted;
+                            horizontal-alignment: center;
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    Caption { text: "保存位置"; width: 66px; }
+                    output := LineEdit {
+                        placeholder-text: "选择压缩包保存路径";
+                        accepted(_) => { root.submit(); }
+                    }
+                    Button { text: "浏览…"; width: 82px; clicked => { root.browse(); } }
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    Caption { text: "压缩格式"; width: 66px; }
+                    format := ComboBox {
+                        model: ["ZIP", "7Z", "TAR", "TAR.GZ", "TAR.BZ2", "TAR.XZ"];
+                        selected(_) => { root.change-format(self.current-index); }
+                    }
+                    Caption { text: "压缩级别"; width: 76px; horizontal-alignment: right; }
+                    level := ComboBox {
+                        enabled: root.format-id != 2;
+                        model: ["仅存储", "最快", "快速", "标准", "较高", "最高"];
+                        current-index: 3;
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    Caption { text: "分卷大小"; width: 66px; }
+                    volume := LineEdit {
+                        enabled: root.advanced;
+                        input-type: number;
+                        placeholder-text: "不分卷";
+                        accepted(_) => { root.submit(); }
+                        width: 160px;
+                    }
+                    Caption { text: "MB"; width: 28px; color: root.muted; }
+                    Caption {
+                        text: root.advanced ? "输入整数，留空则生成一个压缩包" : "仅 ZIP 和 7Z 支持分卷和加密";
+                        color: root.muted;
+                        font-size: 13px;
+                    }
+                }
+                Rectangle { height: 1px; background: root.line; }
+                HorizontalLayout {
+                    spacing: 10px;
+                    Caption { text: "设置密码"; width: 66px; }
+                    key := LineEdit {
+                        enabled: root.advanced;
+                        input-type: InputType.password;
+                        placeholder-text: "留空不加密";
+                        accepted(_) => { confirm.focus(); }
+                    }
+                    Caption { text: "确认密码"; width: 76px; horizontal-alignment: right; }
+                    confirm := LineEdit {
+                        enabled: root.advanced;
+                        input-type: InputType.password;
+                        placeholder-text: "再次输入密码";
+                        accepted(_) => { root.submit(); }
+                    }
+                }
+                HorizontalLayout {
+                    height: 22px;
+                    spacing: 12px;
+                    Caption {
+                        color: root.muted;
+                        font-size: 13px;
+                        text: root.format-id == 0 ? "ZIP 密码支持英文字母、数字和半角符号"
+                              : root.format-id == 1 ? "7Z 支持中文密码" : "如需加密，请选择 ZIP 或 7Z";
+                    }
+                    conceal := CheckBox {
+                        text: "加密文件名 (7Z)";
+                        enabled: root.format-id == 1 && root.password != "";
+                        horizontal-stretch: 0;
+                    }
+                }
+            }
+            Actions {
+                dark: root.dark;
+                action: "开始压缩";
+                ready: root.names.length > 0;
+                error: root.error;
+                submit => { root.submit(); }
+                dismiss => { root.dismiss(); }
+            }
+        }
+    }
+}
+
+export component UnpackWindow inherits Window {
+    title: "解压到  —  PlumeZip";
+    icon: @image-url("../assets/logo.svg");
+    default-font-family: "Microsoft YaHei UI";
+    default-font-size: 14px;
+    background: dark ? #1a2029 : #ffffff;
+    preferred-width: 576px;
+    min-width: 540px;
+    height: 368px;
+    in property <bool> dark;
+    in property <string> error;
+    in property <string> archive-name;
+    in property <int> count;
+    in-out property <string> dest <=> output.text;
+    in-out property <int> scope-id <=> scope.current-index;
+    in-out property <int> conflict-id <=> conflict.current-index;
+    in-out property <bool> open-folder <=> open.checked;
+    callback quick-path(int);
+    callback browse();
+    callback submit();
+    callback dismiss();
+    init => { Palette.color-scheme = dark ? ColorScheme.dark : ColorScheme.light; }
+    changed dark => { Palette.color-scheme = dark ? ColorScheme.dark : ColorScheme.light; }
+    forward-focus: output;
+    FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Escape {
+                root.dismiss();
+                return accept;
+            }
+            return reject;
+        }
+        VerticalLayout {
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+                Caption {
+                    height: 24px;
+                    text: "解压  " + root.archive-name;
+                    font-size: 16px;
+                    font-weight: 600;
+                }
+                HorizontalLayout {
+                    height: 32px;
+                    spacing: 8px;
+                    output := LineEdit {
+                        placeholder-text: "选择或输入解压路径";
+                        accepted(_) => { root.submit(); }
+                    }
+                    Button { text: "浏览…"; width: 82px; clicked => { root.browse(); } }
+                }
+                HorizontalLayout {
+                    height: 32px;
+                    spacing: 8px;
+                    Button { text: "压缩包所在目录"; clicked => { root.quick-path(0); } }
+                    Button { text: "同名文件夹"; clicked => { root.quick-path(1); } }
+                    Button { text: "默认位置"; clicked => { root.quick-path(2); } }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+                Rectangle { height: 1px; background: root.dark ? #3a4658 : #dce5f0; }
+                HorizontalLayout {
+                    spacing: 12px;
+                    Caption { text: "解压范围"; width: 80px; }
+                    scope := ComboBox {
+                        enabled: root.count > 0;
+                        model: ["全部文件", "仅选中的 " + root.count + " 项"];
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 12px;
+                    Caption { text: "同名文件"; width: 80px; }
+                    conflict := ComboBox {
+                        model: ["自动重命名，保留两份", "跳过已有文件", "覆盖已有文件"];
+                    }
+                }
+                HorizontalLayout {
+                    padding-left: 92px;
+                    height: 24px;
+                    open := CheckBox { text: "完成后打开目标文件夹"; }
+                }
+            }
+            Actions {
+                dark: root.dark;
+                action: "开始解压";
+                ready: root.dest != "";
+                error: root.error;
+                submit => { root.submit(); }
+                dismiss => { root.dismiss(); }
+            }
+        }
+    }
+}
+
+export component InputWindow inherits Window {
+    in property <string> heading;
+    in property <bool> dark;
+    in property <bool> secret;
+    in property <string> label;
+    in property <string> error;
+    in-out property <string> value <=> field.text;
+    title: heading + "  —  PlumeZip";
+    background: dark ? #1a2029 : #ffffff;
+    icon: @image-url("../assets/logo.svg");
+    default-font-family: "Microsoft YaHei UI";
+    default-font-size: 14px;
+    preferred-width: 472px;
+    min-width: 412px;
+    height: 186px;
+    callback submit();
+    callback dismiss();
+    init => { Palette.color-scheme = dark ? ColorScheme.dark : ColorScheme.light; }
+    changed dark => { Palette.color-scheme = dark ? ColorScheme.dark : ColorScheme.light; }
+    forward-focus: field;
+    public function select-name(last: int) {
+        field.focus();
+        field.set-selection-offsets(0, last);
+    }
+    FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Escape {
+                root.dismiss();
+                return accept;
+            }
+            return reject;
+        }
+        VerticalLayout {
+            VerticalLayout {
+                padding: 20px;
+                spacing: 10px;
+                Caption { text: root.label; wrap: word-wrap; max-height: 40px; }
+                field := LineEdit {
+                    height: 34px;
+                    input-type: root.secret ? InputType.password : InputType.text;
+                    placeholder-text: root.secret ? "请输入解压密码" : "请输入名称";
+                    accepted(_) => { root.submit(); }
+                }
+            }
+            Actions {
+                dark: root.dark;
+                action: "确定";
+                ready: root.value != "";
+                error: root.error;
+                submit => { root.submit(); }
+                dismiss => { root.dismiss(); }
+            }
+        }
+    }
+}

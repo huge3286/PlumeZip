@@ -1,0 +1,449 @@
+import { ListView, ScrollView, Palette, Button } from "std-widgets.slint";
+export { PackWindow, UnpackWindow, InputWindow } from "dialogs.slint";
+
+global Paint {
+    in-out property <bool> dark;
+    out property <color> ink: dark ? #f0f4fb : #172334;
+    out property <color> sub: dark ? #acbacd : #586778;
+    out property <color> base: dark ? #191e25 : #fff;
+    out property <color> bar: dark ? #222a34 : #f6f9fd;
+    out property <color> edge: dark ? #3b4755 : #dce3ee;
+    out property <color> hover: dark ? #313e4f : #edf5ff;
+    out property <color> select: dark ? #164473 : #d5eaff;
+    out property <color> accent: dark ? #69bcff : #0769d5;
+}
+component Label inherits Text {
+    color: Paint.ink;
+    font-size: 14px;
+    vertical-alignment: center;
+    overflow: elide;
+}
+component Line inherits Rectangle { height: 1px; background: Paint.edge; }
+component Rule inherits Rectangle { width: 1px; background: Paint.edge; }
+component IconButton inherits Rectangle {
+    in property <image> glyph;
+    in property <bool> chosen;
+    in property <bool> available: true;
+    callback pressed;
+    width: 31px;
+    height: 30px;
+    opacity: available ? 1 : 0.35;
+    border-radius: 5px;
+    background: hit.pressed ? Paint.select : hit.has-hover ? Paint.hover : transparent;
+    Image { source: root.glyph; colorize: root.chosen ? Paint.accent : Paint.sub; width: 18px; height: 18px; }
+    hit := TouchArea { enabled: root.available; clicked => {root.pressed();} }
+}
+component Tool inherits Rectangle {
+    in property <string> label;
+    in property <image> glyph;
+    in property <bool> available: true;
+    in property <bool> primary;
+    in property <bool> checked;
+    callback pressed;
+    callback more;
+    width: primary ? 98px : 66px;
+    height: 63px;
+    opacity: available ? 1 : 0.44;
+    border-radius: 7px;
+    background: primary ? (btn.pressed ? #0245a3 : btn.has-hover ? #107cf5 : #076ee2) : checked || btn.pressed ? Paint.select : btn.has-hover ? Paint.hover : transparent;
+    Rectangle {
+        x: 0; width: parent.width - (root.primary ? 26px : 0px);
+        Image { y: 5px; width: 31px; height: 31px; source: root.glyph; image-fit: contain; }
+        Label { y: 37px; height: 21px; text: root.label; horizontal-alignment: center; color: root.primary ? #fff : Paint.ink; font-size: 14px; }
+        btn := TouchArea { enabled: root.available; clicked => {root.pressed();} }
+    }
+    if primary: Rectangle {
+        x: parent.width - 26px; width: 26px;
+        background: arrow.has-hover ? #ffffff25 : transparent;
+        Rectangle { x: 0; y: 9px; height: 45px; width: 1px; background: #ffffff63; }
+        Image { source: @image-url("../assets/down.svg"); width: 16px; height: 16px; colorize: white; }
+        arrow := TouchArea { enabled: root.available; clicked => {root.more();} }
+    }
+}
+component Heading inherits Rectangle {
+    in property <string> label;
+    in property <bool> active;
+    in property <bool> reverse;
+    callback clicked;
+    background: hit.has-hover ? Paint.hover : transparent;
+    HorizontalLayout {
+        padding-left: 10px; spacing: 6px;
+        Label { text: root.label; color: Paint.sub; font-size: 13px; }
+        if active: Rectangle { width: 13px; Image { source: @image-url("../assets/down.svg"); colorize: Paint.sub; width: 13px; height: 13px; transform-rotation: root.reverse ? 0deg : 180deg; } }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    hit := TouchArea { clicked => {root.clicked();} }
+}
+export struct Item {
+    name:string, detail:string, size:string, packed:string, modified:string, kind:int, selected:bool, locked:bool, depth:int, expanded:bool, children:bool
+}
+export struct Choice { key:string, label:string, hint:string, disabled:bool }
+component EntryIcon inherits Rectangle {
+    in property <int> kind;
+    width: 21px;
+    Image {
+        width:parent.width; height:parent.width;
+        image-fit: contain;
+        source: root.kind == 0 ? @image-url("../assets/folder.svg") : root.kind == 1 ? @image-url("../assets/photo.svg") : root.kind == 2 ? @image-url("../assets/archive.svg") : @image-url("../assets/file.svg");
+    }
+}
+component Meta inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> value;
+    height: 29px;
+    Label { text: root.label; color: Paint.sub; width: 78px; font-size: 13px; }
+    Label { text: root.value; horizontal-stretch: 1; font-size: 13px; }
+}
+export component MainWindow inherits Window {
+    in property <string> archive;
+    in property <string> location;
+    in property <string> status;
+    in property <string> summary;
+    in property <string> notice;
+    in property <bool> dark;
+    in property <bool> editable;
+    in property <bool> preview: true;
+    in property <bool> sidebar: true;
+    in property <bool> compact;
+    in property <bool> back-enabled;
+    in property <bool> forward-enabled;
+    in property <bool> up-enabled;
+    in property <bool> busy;
+    in property <bool> modal;
+    in property <bool> hovering;
+    in property <int> progress;
+    in property <string> operation;
+    in property <string> task;
+    in property <string> timing;
+    in property <int> sort-column;
+    in property <bool> reverse;
+    in property <int> count;
+    in property <[Item]> items;
+    in property <[Item]> folders;
+    in property <[Choice]> choices;
+    in property <Item> focus-row;
+    in property <image> picture;
+    in property <string> dimensions;
+    in property <string> snippet;
+    in property <string> format;
+    in property <int> cursor-index: -1;
+    in-out property <string> query <=> search.text;
+    in-out property <bool> menu-open: false;
+    private property <length> dx;
+    private property <length> dy;
+    private property <bool> loaded: archive != "";
+    private property <length> rowsize: root.compact ? 27px : 34px;
+    private property <length> side: !sidebar ? 0px : max(174px,min(252px,self.width*0.185));
+    private property <length> extra: !preview ? 0px : max(234px,min(420px,self.width*0.261));
+    callback action(string);
+    callback select(int,bool,bool,bool);
+    callback tree(int,bool);
+    callback sort(int);
+    callback key(string,bool,bool,bool) -> bool;
+    callback drag-row(int);
+    public function jump(index: int) {
+        if index == 0 { rows.content-y = 0; }
+        else { rows.ensure-row-visible(index, ScrollBehavior.instant); }
+    }
+    public function unsearch() { keyboard.focus(); }
+    public function find() { search.focus(); search.select-all(); }
+    function popup(k:string, x:length, y:length) {
+        root.dx=x; root.dy=y; root.action(k); root.menu-open=true;
+    }
+    title: archive == "" ? "PlumeZip" : "PlumeZip     |     " + archive;
+    icon: @image-url("../assets/logo.svg");
+    background: Paint.base;
+    preferred-width: 1190px;
+    preferred-height: 742px;
+    min-width: 890px;
+    min-height: 530px;
+    default-font-family: "Microsoft YaHei UI";
+    default-font-size: 14px;
+    forward-focus: keyboard;
+    init => { Paint.dark = root.dark; }
+    changed dark => { Paint.dark=root.dark; Palette.color-scheme = dark ? ColorScheme.dark : ColorScheme.light; }
+    keyboard := FocusScope { x:0; y:0; width:root.width; height:root.height;
+        key-pressed(e) => {
+            if e.text == Key.Escape && root.menu-open { root.menu-open=false; return accept; }
+            if root.key(e.text,e.modifiers.control,e.modifiers.shift,e.modifiers.alt) {return accept;}
+            reject
+        }
+        VerticalLayout {
+            Rectangle {
+                height: 31px; background: Paint.bar;
+                HorizontalLayout {
+                    padding-left: 7px; padding-right: 12px; padding-top:2px;
+                    for item[i] in ["文件","编辑","查找","视图","工具","帮助"]: Rectangle {
+                        width: 55px; height: 27px; border-radius: 4px;
+                        background: ma.has-hover ? Paint.select : transparent;
+                        Label { text:item; horizontal-alignment:center; }
+                        ma := TouchArea { clicked => {root.popup("menu-"+i, self.absolute-position.x, 31px);} }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                }
+            }
+            Line {}
+            HorizontalLayout {
+                padding-left: 12px; padding-right:12px; padding-top:7px;padding-bottom:8px;spacing: 8px; height: 78px;
+                Tool { label:"打开"; glyph:@image-url("../assets/folder.svg"); pressed => {root.action("open");} }
+                Tool { label:"解压到"; glyph:@image-url("../assets/extract.svg"); primary:true; available:root.loaded;
+                    pressed => {root.action("extract");} more => {root.popup("menu-extract",self.absolute-position.x,104px);} }
+                Rectangle {width: 18px; Rule { height: 37px; } }
+                Tool { label:"新建"; glyph:@image-url("../assets/new.svg"); pressed => {root.action("new");} }
+                Tool { label:"添加"; glyph:@image-url("../assets/add.svg"); available: root.editable; pressed => {root.action("add");} }
+                Tool { label:"删除"; glyph:@image-url("../assets/del.svg"); available: root.editable && root.count > 0; pressed => {root.action("delete");} }
+                Rectangle {width: 18px; Rule { height: 37px; } }
+                Tool { label:"测试"; glyph:@image-url("../assets/test.svg"); available:root.loaded; pressed => {root.action("test");} }
+                Tool { label:"查找"; glyph:@image-url("../assets/search.svg"); available:root.loaded; pressed => {root.find();} }
+                Rectangle {horizontal-stretch:1;}
+                Tool { label:"预览"; glyph:@image-url("../assets/preview.svg"); checked:root.preview && root.loaded; pressed => {root.action("preview");} available:root.loaded;}
+                Tool { label:"设置"; glyph:@image-url("../assets/settings.svg"); pressed => {root.popup("menu-settings",root.width - 248px,103px);} }
+            }
+            Line {}
+            Rectangle {
+                height: root.loaded ? 50px : 0px; visible: root.loaded; background: Paint.bar;
+                HorizontalLayout {
+                    padding-left: 10px; padding-right: 14px; padding-top:9px;spacing: 5px;
+                    IconButton { glyph:@image-url("../assets/back.svg");available:root.back-enabled; pressed=>{root.action("back");} }
+                    IconButton { glyph:@image-url("../assets/forward.svg");available:root.forward-enabled; pressed=>{root.action("forward");} }
+                    IconButton { glyph:@image-url("../assets/up.svg");available:root.up-enabled; pressed=>{root.action("up");} }
+                    Rectangle {
+                        height: 32px; horizontal-stretch: 1;
+                        background: Paint.base; border-color: Paint.edge; border-width:1px; border-radius: 5px;
+                        HorizontalLayout {
+                            padding-left: 11px; padding-right: 6px; spacing: 8px;
+                            EntryIcon {kind:2; width:18px;}
+                            Label { text:root.archive; max-width: 250px; }
+                            if root.up-enabled: Rectangle {width:13px; Image {source:@image-url("../assets/right.svg"); colorize:Paint.sub;width:13px;height:13px;}}
+                            Label { text:root.location;horizontal-stretch:1;}
+                            Rectangle {width:15px; Image {source:@image-url("../assets/down.svg"); colorize:Paint.sub;width:15px;height:15px;}}
+                        }
+                        TouchArea { clicked => {root.popup("menu-path",self.absolute-position.x,155px);} }
+                    }
+                    Rectangle { width:4px; }
+                    Rectangle {
+                        width: min(330px,root.width*0.25); height: 32px;
+                        background: Paint.base; border-color: search.has-focus ? Paint.accent : Paint.edge; border-width: 1px; border-radius: 5px;
+                        Image {x:11px; width:17px; height:17px; source:@image-url("../assets/zoom.svg"); colorize:Paint.sub;}
+                        if root.query == "": Label { x: 37px; text:"搜索压缩包";color:Paint.sub; }
+                        search := TextInput {
+                            x:37px; width: parent.width - 70px; height:parent.height; color:Paint.ink;
+                            single-line:true; vertical-alignment:center;
+                            edited => {root.action("search");}
+                            accepted => {keyboard.focus();root.action("first");}
+                        }
+                        if root.query != "": IconButton {x:parent.width - 32px; glyph:@image-url("../assets/close.svg");pressed=>{root.action("clear");keyboard.focus();} }
+                    }
+                }
+                Line { y:parent.height - 1px; }
+            }
+            Rectangle {
+                vertical-stretch: 1;clip:true;min-height:0;
+                if !root.loaded: Rectangle {
+                    background: Paint.base;
+                    VerticalLayout {
+                        alignment:center; spacing:10px;
+                        Rectangle { height:83px; Image { source:@image-url("../assets/logo.svg"); width:83px; height:83px; } }
+                        Label {height:42px;text:"PlumeZip";font-size:31px;font-family:"Segoe UI";font-weight:700;horizontal-alignment:center;}
+                        Label {height:30px;text:"拖入压缩包即可浏览，或拖入文件和文件夹开始压缩";color:Paint.sub;horizontal-alignment:center;}
+                        Rectangle {height:10px;}
+                        HorizontalLayout {
+                            height:44px;alignment:center;spacing:14px;
+                            for title[i] in ["打开压缩包","新建压缩包"]: Rectangle {
+                                width:166px;height:42px;border-radius:7px;
+                                background:i==0 ? hover.has-hover ? #177cf0 : #086ee0 : hover.has-hover ? Paint.hover : Paint.bar;
+                                border-width:1px; border-color:i==0 ? #086ee0 : Paint.edge;
+                                Label {text:title;color:i==0 ? #fff : Paint.ink;font-weight:600; horizontal-alignment:center;}
+                                hover:=TouchArea{clicked=>{root.action(i==0 ? "open":"new");}}
+                            }
+                        }
+                        Rectangle {height:25px;}
+                    }
+                }
+                HorizontalLayout {
+                    visible:root.loaded;
+                    Rectangle {
+                        width:root.side;clip:true;visible:root.sidebar;
+                        background: Paint.bar;
+                        treeview:=ListView {
+                            y:8px; height:parent.height - 14px; width:parent.width - 1px;
+                            for item[i] in root.folders: Rectangle {
+                                height:root.rowsize + 1px;
+                                Rectangle {x:6px;y:1px; width:parent.width - 12px;height:parent.height - 2px;
+                                    border-radius:5px; background:item.selected ? Paint.select : ha.has-hover ? Paint.hover : transparent;
+                                    if item.selected: Rectangle {x:0; width:3px;height:parent.height - 8px; border-radius:2px;background:Paint.accent;}
+                                    HorizontalLayout {
+                                        padding-left: 7px + min(7,item.depth)*16px; padding-right:5px; spacing:5px;
+                                        Rectangle {
+                                            width:16px;
+                                            if item.children: Image { width:14px; height:14px;colorize:Paint.sub; source:item.expanded ? @image-url("../assets/down.svg") : @image-url("../assets/right.svg");}
+                                        }
+                                        EntryIcon {kind:item.kind;}
+                                        Label {text:item.name;horizontal-stretch:1;}
+                                    }
+                                    ha:=TouchArea { clicked => {keyboard.focus();root.tree(i,item.children && self.mouse-x < (26px + min(7,item.depth)*16px));} }
+                                }
+                            }
+                        }
+                        Rule {x:parent.width - 1px;}
+                    }
+                    filepane := Rectangle { horizontal-stretch:1;clip:true; property <length> numeric: self.width < 575px ? 81px : 100px;
+                        property <length> date: self.width < 510px ? 0px : 152px;
+                        HorizontalLayout {
+                            y:0;height:36px; padding-left:8px; padding-right:12px;
+                            Heading { label:"名称"; active:root.sort-column==0; reverse:root.reverse;horizontal-stretch:1;clicked=>{root.sort(0);} }
+                            Heading { label:"大小"; active:root.sort-column==1; reverse:root.reverse;width:filepane.numeric;clicked=>{root.sort(1);} }
+                            Heading { label:"压缩后"; active:root.sort-column==2; reverse:root.reverse;width:filepane.numeric;clicked=>{root.sort(2);} }
+                            Heading { label:"修改时间"; active:root.sort-column==3; reverse:root.reverse;width:filepane.date;visible:filepane.date>0px;clicked=>{root.sort(3);} }
+                        }
+                        Line { y:35px; }
+                        if root.items.length==0: Label {text:root.query!="" ? "没有匹配的文件" : "此文件夹为空";horizontal-alignment:center;color:Paint.sub;}
+                        rows:=ListView {
+                            y:38px; width:parent.width; height:parent.height - 38px;
+                            for item[i] in root.items: Rectangle {
+                                height:root.rowsize;
+                                Rectangle {
+                                    x:6px; width:parent.width - 12px; height:parent.height - 1px; border-radius:4px;
+                                    background:item.selected ? Paint.select : row-hit.has-hover ? Paint.hover : transparent;
+                                    HorizontalLayout {
+                                        padding-left:12px; padding-right:6px;
+                                        EntryIcon {kind:item.kind;}
+                                        Rectangle {width:9px;}
+                                        Label {text:root.query == "" ? item.name : item.detail; horizontal-stretch:1;}
+                                        if item.locked: Image {width:15px;height:15px;source:@image-url("../assets/lock.svg");colorize:Paint.sub;}
+                                        Rectangle {width:8px;}
+                                        Label {text:item.size; width:rows.width < 575px ? 81px : 100px;font-size:13px;}
+                                        Label {text:item.packed; width:rows.width < 575px ? 81px : 100px;font-size:13px;}
+                                        Label {text:item.modified; visible:rows.width >= 510px;width:rows.width < 510px ? 0px : 152px; font-size:13px;}
+                                    }
+                                    row-hit:=TouchArea {
+                                        private property <bool> dragged;
+                                        private property <bool> defer-single;
+                                        pointer-event(e) => {
+                                            if e.kind == PointerEventKind.down {
+                                                keyboard.focus();self.dragged=false;
+                                                self.defer-single = item.selected && root.count>1 && e.button==PointerEventButton.left && !e.modifiers.control && !e.modifiers.shift;
+                                                if !self.defer-single { root.select(i,e.modifiers.control,e.modifiers.shift,e.button==PointerEventButton.right); }
+                                            }
+                                            if e.kind == PointerEventKind.up && self.defer-single && !self.dragged {
+                                                root.select(i,false,false,false);
+                                            }
+                                            if e.kind == PointerEventKind.up && e.button==PointerEventButton.right {
+                                                root.popup("menu-context",self.absolute-position.x+self.mouse-x,self.absolute-position.y+self.mouse-y);
+                                            }
+                                        }
+                                        moved => {
+                                            if self.pressed && !self.dragged && (abs(self.mouse-x - self.pressed-x) > 9px || abs(self.mouse-y - self.pressed-y) > 10px) {
+                                               self.dragged=true; root.drag-row(i);
+                                            }
+                                        }
+                                        double-clicked=>{root.action("activate");}
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Rectangle {
+                        width:root.extra; visible:root.preview; clip:true;min-height:0;
+                        Rule {x:0;}
+                        VerticalLayout {
+                            padding-left:16px;padding-right:16px;
+                            HorizontalLayout {
+                                height:44px;
+                                Label {text:"预览"; font-size:16px;font-weight:600; horizontal-stretch:1;}
+                                Rectangle {width:31px; IconButton {glyph:@image-url("../assets/close.svg");pressed=>{root.action("preview");}}}
+                            }
+                            if root.count!=1: Rectangle {
+                                vertical-stretch:1;
+                                Label {text:root.count==0 ? "选择项目以查看详情" : "已选择 "+root.count+" 项";color:Paint.sub; horizontal-alignment:center;}
+                            }
+                            if root.count==1: VerticalLayout {
+                                Rectangle {
+                                    height: root.picture.width>0 ? min(self.width * 0.71,root.height*0.29,max(56px,root.height - 445px)) : root.snippet!="" ? min(max(56px,root.height - 420px),206px) : min(119px,root.height*0.14);
+                                    background:Paint.bar;clip:true;border-radius:6px;
+                                    if root.picture.width>0: Image {source:root.picture; image-fit:contain;width:parent.width;height:parent.height;}
+                                    if root.picture.width==0 && root.snippet=="": EntryIcon {kind:root.focus-row.kind; width:60px; height:60px;}
+                                    if root.snippet!="": ScrollView {
+                                        y:7px;x:9px;width:parent.width - 16px;height:parent.height - 14px;
+                                        Text {text:root.snippet; width:parent.visible-width; color:Paint.ink;font-size:13px;wrap:word-wrap;}
+                                    }
+                                }
+                                Label {text:root.focus-row.name;height:45px;font-weight:600;font-size:16px;}
+                                Line {}
+                                Rectangle {height:8px;}
+                                Meta {label:"文件类型";value:root.format;}
+                                if root.dimensions!="": Meta {label:"尺寸";value:root.dimensions;}
+                                if root.focus-row.kind!=0: Meta {label:"原始大小";value:root.focus-row.size;}
+                                if root.focus-row.kind!=0: Meta {label:"压缩后";value:root.focus-row.packed;}
+                                if root.focus-row.modified!="": Meta {label:"修改时间";value:root.focus-row.modified;}
+                                Rectangle {vertical-stretch:1;}
+                            }
+                        }
+                    }
+                }
+            }
+            Line {}
+            Rectangle {
+                height:37px;background:Paint.bar;
+                HorizontalLayout {
+                    padding-left:15px;padding-right:9px;spacing:9px; padding-top:3px; padding-bottom:3px;
+                    if root.loaded: EntryIcon {kind:0;width:17px;}
+                    Label {text:root.status;color:Paint.sub; font-size:13px;horizontal-stretch:1;}
+                    if root.loaded: EntryIcon {kind:2;width:17px;}
+                    Label {text:root.summary;color:Paint.sub;font-size:13px;}
+                    if root.loaded: IconButton {glyph:@image-url("../assets/list.svg");chosen:!root.compact;pressed=>{root.action("normal");}}
+                    if root.loaded: IconButton {glyph:@image-url("../assets/grid.svg");chosen:root.compact;pressed=>{root.action("compact");}}
+                }
+            }
+        }
+    }
+    if root.notice!="": Rectangle {
+        height:40px;width:min(570px,note.preferred-width + 44px);y:parent.height - 92px;
+        background:Paint.ink;border-radius:7px;
+        note:=Label {text:root.notice; x:16px; width:parent.width - 32px;color:Paint.base;horizontal-alignment:center;}
+    }
+    if root.hovering: Rectangle {
+        background:Paint.dark ? #182433e9 : #e6f3ffed; border-radius:6px; border-color:Paint.accent; border-width:2px;
+        Label {text:root.editable ? "松开鼠标以打开或添加文件" : "松开鼠标以打开或创建压缩包";color:Paint.accent;horizontal-alignment:center;font-size:22px;}
+    }
+    if root.menu-open: Rectangle {
+        TouchArea {pointer-event(e)=>{if e.kind==PointerEventKind.down {root.menu-open=false;}}}
+        Rectangle {
+            x:min(root.dx,parent.width - self.width - 6px);
+            y:min(root.dy,parent.height - self.height - 6px);
+            width:242px;height:root.choices.length*32px + 10px;border-radius:8px;
+            border-width:1px;border-color:Paint.edge;background:Paint.base;
+            drop-shadow-blur:16px;drop-shadow-offset-y:4px;drop-shadow-color:#00133825;
+            VerticalLayout {padding:5px;
+                for ch in root.choices: Rectangle {
+                    height:32px;border-radius:4px;opacity: ch.disabled ? 0.4 : 1;
+                    background:t.has-hover && !ch.disabled ? Paint.select : transparent;
+                    HorizontalLayout {
+                        padding-left:10px;padding-right:9px;
+                        Label {text:ch.label;horizontal-stretch:1;}
+                        Label {text:ch.hint;color:Paint.sub;font-size:12px;horizontal-alignment:right;}
+                    }
+                    t:=TouchArea{ clicked=>{if !ch.disabled {root.menu-open=false;root.action(ch.key);}} }
+                }
+            }
+        }
+    }
+    if root.busy || root.modal: Rectangle {
+        background:#13274535;
+        TouchArea {}
+        if root.busy: Rectangle {
+            width:450px;height:196px;background:Paint.base;border-radius:12px;
+            drop-shadow-blur:24px;drop-shadow-color:#0c25402d;drop-shadow-offset-y:7px;
+            VerticalLayout {
+                padding:22px;spacing:8px;
+                Label {text:root.operation;font-weight:600;font-size:18px;height:28px;}
+                Label {text:root.task;color:Paint.sub;height:26px;}
+                Rectangle {border-radius:3px;height:6px;background:Paint.edge;
+                    Rectangle {x:0; width:parent.width*(root.progress < 0 ? 0.14 : root.progress/100);background:Paint.accent;border-radius:3px;}
+                }
+                Label {text:root.timing; color:Paint.sub; font-size:12px;}
+                HorizontalLayout {alignment:end; Button {text:"取消";width:90px;clicked=>{root.action("cancel");}}}
+            }
+        }
+    }
+}
