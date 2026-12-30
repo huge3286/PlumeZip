@@ -1,0 +1,361 @@
+{
+  "profile": "full",
+  "seed": 9411,
+  "warmup": 1,
+  "rounds": 3,
+  "python": "3.12.1",
+  "zlib": "1.2.13",
+  "os": "Windows 10.0.26300 AMD64",
+  "executable_sha256": {
+    "PlumeZip": "0f5eba1a0166d3db7f162a02c82178e504d072762f7d01de12ebeff222541527",
+    "7-Zip": "bb01856d2733130c4ab11c24b102963f18c55d8da331cba117e2b46255f6d99f",
+    "Bandizip": "ae2bd96054bf5fef26f183cc7b2b531f1549ea1e8acf4f197f70a0a6b5234a2b"
+  },
+  "verified_by": "relative file paths and SHA-256 of each extracted file",
+  "cases": [
+    {
+      "case": "mixed",
+      "format": "zip",
+      "input_bytes": 134217728,
+      "files": 64,
+      "reference_creator": "Python zipfile, Deflate 6",
+      "reference_bytes": 81503747,
+      "input_manifest_sha256": "ce1288e97a43ca8dfa583ffae27af434ee903f52ccc363f4a2646b2025bc5452",
+      "extract": {
+        "PlumeZip": {
+          "time_ns": [
+            473045200,
+            474717800,
+            465844700
+          ],
+          "archive_bytes": [
+            81503747,
+            81503747,
+            81503747
+          ],
+          "median_ms": 473.045,
+          "mib_per_s": 270.59
+        },
+        "7-Zip": {
+          "time_ns": [
+            374488900,
+            362814500,
+            358669500
+          ],
+          "archive_bytes": [
+            81503747,
+            81503747,
+            81503747
+          ],
+          "median_ms": 362.815,
+          "mib_per_s": 352.8
+        },
+        "Bandizip": {
+          "time_ns": [
+            101107600,
+            85973100,
+            82374900
+          ],
+          "archive_bytes": [
+            81503747,
+            81503747,
+            81503747
+          ],
+          "median_ms": 85.973,
+          "mib_per_s": 1488.84
+        }
+      },
+      "pack": {
+        "PlumeZip": {
+          "time_ns": [
+            597080800,
+            586402000,
+            577906500
+          ],
+          "archive_bytes": [
+            79384143,
+            79384143,
+            79384143
+          ],
+          "median_ms": 586.402,
+          "mib_per_s": 218.28
+        },
+        "7-Zip": {
+          "time_ns": [
+            583131500,
+            524054200,
+            618913800
+          ],
+          "archive_bytes": [
+            79384143,
+            79384143,
+            79384143
+          ],
+          "median_ms": 583.131,
+          "mib_per_s": 219.5
+        },
+        "Bandizip": {
+          "time_ns": [
+            281731900,
+            283570500,
+            273508000
+          ],
+          "archive_bytes": [
+            79957891,
+            79957891,
+            79957891
+          ],
+          "median_ms": 281.732,
+          "mib_per_s": 454.33
+        }
+      }
+    },
+    {
+      "case": "many",
+      "format": "zip",
+      "input_bytes": 8192000,
+      "files": 2000,
+      "reference_creator": "Python zipfile, Deflate 6",
+      "reference_bytes": 1944795,
+      "input_manifest_sha256": "3d5c1e12ec3fa769f278205306ec6744622f35daa1b8284257db0cbdaea883a3",
+      "extract": {
+        "PlumeZip": {
+          "time_ns": [
+            2608421500,
+            1974666600,
+            1700584600
+          ],
+          "archive_bytes": [
+            1944795,
+            1944795,
+            1944795
+          ],
+          "median_ms": 1974.667,
+          "mib_per_s": 3.96
+        },
+        "7-Zip": {
+          "time_ns": [
+            1854981800,
+            1546356300,
+            1483032800
+          ],
+          "archive_bytes": [
+            1944795,
+            1944795,
+            1944795
+          ],
+          "median_ms": 1546.356,
+          "mib_per_s": 5.05
+        },
+        "Bandizip": {
+          "time_ns": [
+            855215700,
+            1151228900,
+            982652700
+          ],
+          "archive_bytes": [
+            1944795,
+            1944795,
+            1944795
+          ],
+          "median_ms": 982.653,
+          "mib_per_s": 7.95
+        }
+      },
+      "pack": {
+        "PlumeZip": {
+          "time_ns": [
+            284412900,
+            273184200,
+            245600900
+          ],
+          "archive_bytes": [
+            2012505,
+            2012505,
+            2012505
+          ],
+          "median_ms": 273.184,
+          "mib_per_s": 28.6
+        },
+        "7-Zip": {
+          "time_ns": [
+            188935800,
+            150249100,
+            144168700
+          ],
+          "archive_bytes": [
+            2012505,
+            2012505,
+            2012505
+          ],
+          "median_ms": 150.249,
+          "mib_per_s": 52.0
+        },
+        "Bandizip": {
+          "time_ns": [
+            327818000,
+            270241400,
+            211851000
+          ],
+          "archive_bytes": [
+            1952311,
+            1952311,
+            1952311
+          ],
+          "median_ms": 270.241,
+          "mib_per_s": 28.91
+        }
+      }
+    },
+    {
+      "case": "bulk",
+      "format": "zip",
+      "input_bytes": 134217728,
+      "files": 1,
+      "reference_creator": "Python zipfile, Deflate 6",
+      "reference_bytes": 23765595,
+      "input_manifest_sha256": "082e83b2f258a1e9c6f0f46deaf5dc15497beba7e4da0c748a0a75bff000684e",
+      "extract": {
+        "PlumeZip": {
+          "time_ns": [
+            444198300,
+            453242900,
+            453172300
+          ],
+          "archive_bytes": [
+            23765595,
+            23765595,
+            23765595
+          ],
+          "median_ms": 453.172,
+          "mib_per_s": 282.45
+        },
+        "7-Zip": {
+          "time_ns": [
+            352222300,
+            345681900,
+            358298800
+          ],
+          "archive_bytes": [
+            23765595,
+            23765595,
+            23765595
+          ],
+          "median_ms": 352.222,
+          "mib_per_s": 363.41
+        },
+        "Bandizip": {
+          "time_ns": [
+            235020400,
+            227100700,
+            231572100
+          ],
+          "archive_bytes": [
+            23765595,
+            23765595,
+            23765595
+          ],
+          "median_ms": 231.572,
+          "mib_per_s": 552.74
+        }
+      }
+    },
+    {
+      "case": "bulk",
+      "format": "7z",
+      "input_bytes": 134217728,
+      "files": 1,
+      "reference_creator": "7-Zip",
+      "reference_bytes": 19569472,
+      "input_manifest_sha256": "082e83b2f258a1e9c6f0f46deaf5dc15497beba7e4da0c748a0a75bff000684e",
+      "extract": {
+        "PlumeZip": {
+          "time_ns": [
+            871185800,
+            817056200,
+            868477900
+          ],
+          "archive_bytes": [
+            19569472,
+            19569472,
+            19569472
+          ],
+          "median_ms": 868.478,
+          "mib_per_s": 147.38
+        },
+        "7-Zip": {
+          "time_ns": [
+            705839500,
+            733555700,
+            714863400
+          ],
+          "archive_bytes": [
+            19569472,
+            19569472,
+            19569472
+          ],
+          "median_ms": 714.863,
+          "mib_per_s": 179.06
+        },
+        "Bandizip": {
+          "time_ns": [
+            721682600,
+            725177000,
+            734707100
+          ],
+          "archive_bytes": [
+            19569472,
+            19569472,
+            19569472
+          ],
+          "median_ms": 725.177,
+          "mib_per_s": 176.51
+        }
+      },
+      "pack": {
+        "PlumeZip": {
+          "time_ns": [
+            19068214600,
+            19536312700,
+            21060663200
+          ],
+          "archive_bytes": [
+            19569472,
+            19569472,
+            19569472
+          ],
+          "median_ms": 19536.313,
+          "mib_per_s": 6.55
+        },
+        "7-Zip": {
+          "time_ns": [
+            19478615800,
+            19467923600,
+            20298005700
+          ],
+          "archive_bytes": [
+            19569472,
+            19569472,
+            19569472
+          ],
+          "median_ms": 19478.616,
+          "mib_per_s": 6.57
+        },
+        "Bandizip": {
+          "time_ns": [
+            8480024800,
+            8525546100,
+            8669213500
+          ],
+          "archive_bytes": [
+            19604703,
+            19604703,
+            19604703
+          ],
+          "median_ms": 8525.546,
+          "mib_per_s": 15.01
+        }
+      }
+    }
+  ]
+}

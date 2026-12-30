@@ -2,14 +2,16 @@
   <img src="assets/logo.svg" alt="" width="82">
   <h1>PlumeZip · 羽匣</h1>
   <p>轻量的 Windows 压缩工具，打开即用，关闭即退出。</p>
-  <p><a href="https://github.com/huge3286/PlumeZip/releases">下载 Windows x64 绿色版</a> · <a href="#benchmark">Benchmark</a> · <a href="docs/benchmark.md">复测方法</a> · <a href="LICENSE">GPLv3</a></p>
+  <p><a href="https://github.com/huge3286/PlumeZip/releases/download/261231/PlumeZip.exe"><strong>下载 Windows x64 单文件版</strong></a> · <a href="https://github.com/huge3286/PlumeZip/releases/download/261231/PlumeZip-261231-windows-x64.zip">完整 ZIP</a> · <a href="https://github.com/huge3286/PlumeZip/releases/tag/261231">261231 发布说明</a> · <a href="#benchmark">Benchmark</a> · <a href="LICENSE">GPLv3</a></p>
 </div>
 
 ![PlumeZip 261231 浏览压缩包并预览图标](docs/main.png)
 
 ## 261231
 
-Rust + Slint 桌面应用，使用软件渲染。单文件启动，无广告、自动更新、联网检查或后台常驻服务。无需另装 7-Zip 或 WebView2。
+PlumeZip 用 Rust 和 Slint 开发，内置 7-Zip 26.07 引擎。双击 EXE 即可使用，无需安装 7-Zip 或 WebView2。没有广告、更新弹窗、联网检查或后台常驻服务。
+
+单文件版为 16.13 MiB，完整 ZIP 为 7.94 MiB，内含同一份 EXE、使用说明和许可证。程序未签名，下载后可对照 [SHA256SUMS.txt](https://github.com/huge3286/PlumeZip/releases/download/261231/SHA256SUMS.txt) 核对文件。
 
 - **浏览**　按文件夹查看，按名称、大小和日期排序，全包搜索，多选与反选。支持只读打开嵌套包、图片和文本预览，以及手动切换文件名编码。
 - **解压**　支持 ZIP、7Z、RAR、TAR、压缩 TAR、ISO 等。可以解压到当前目录、同名文件夹或指定位置。智能解压遇到多个顶层项目时自动建文件夹。支持批量智能解压。
@@ -30,9 +32,33 @@ Rust + Slint 桌面应用，使用软件渲染。单文件启动，无广告、�
 
 ## Benchmark
 
-使用同一台 Windows 电脑、同一批合成数据测试三个命令行程序。脚本在每轮计时后校验全部输出的相对路径和 SHA-256，随后清理临时数据。
+Windows 11 x64 · Ryzen 7 7800X3D · 48 GB 内存 · 致态 TiPlus7100 2 TB NVMe。每个程序预热 1 次，再轮换顺序跑 3 次。表中是**耗时中位数（毫秒），越低越好**，每行最快值加粗。
 
-[测试方法](docs/benchmark.md) · [可复现脚本](scripts/benchmark.py)
+| 操作 | 合成样本 | PlumeZip 261231 | 7-Zip 26.07 | Bandizip 8.03 Beta |
+| :--- | :--- | ---: | ---: | ---: |
+| ZIP 解压 | 64 个混合文件，128 MiB | 473.0 | 362.8 | **86.0** |
+| ZIP 解压 | 2,000 个小文件，7.81 MiB | 1,974.7 | 1,546.4 | **982.7** |
+| ZIP 解压 | 单个日志，128 MiB | 453.2 | 352.2 | **231.6** |
+| 7Z 解压 | 单个日志，128 MiB | 868.5 | **714.9** | 725.2 |
+| ZIP 压缩 | 64 个混合文件，128 MiB | 586.4 | 583.1 | **281.7** |
+| ZIP 压缩 | 2,000 个小文件，7.81 MiB | 273.2 | **150.2** | 270.2 |
+| 7Z 压缩 | 单个日志，128 MiB | 19,536.3 | 19,478.6 | **8,525.5** |
+
+解压 128 MiB 的混合文件 ZIP 时，PlumeZip 耗时约为 Bandizip 的 5.50 倍。换成单文件 7Z，这个比例降到 1.20 倍。解压 2,000 个小文件时波动较大，PlumeZip 三次分别用时 2.61、1.97、1.70 秒。后续优化会优先关注 ZIP 解压和小文件写入。
+
+<details>
+<summary>查看压缩后的文件大小与测试条件</summary>
+
+| 输出大小（MiB） | PlumeZip | 7-Zip | Bandizip |
+| :--- | ---: | ---: | ---: |
+| ZIP · 64 个混合文件，128 MiB | 75.71 | 75.71 | 76.25 |
+| ZIP · 2,000 个小文件，7.81 MiB | 1.92 | 1.92 | 1.86 |
+| 7Z · 单个日志，128 MiB | 18.66 | 18.66 | 18.70 |
+
+各工具压缩均选 5 级，实际字典、线程数和策略可能不同。解压使用相同的参考包。每次启动新的命令行进程，计时包含进程启动、引擎准备、文件操作和退出。PlumeZip 的路径检查与暂存也计入耗时。没有清空文件缓存。每轮计时结束后，逐文件校验相对路径与 SHA-256，压缩结果先用 7-Zip 解开再校验。数据仅代表本机这些样本。
+</details>
+
+[原始结果与程序校验值](docs/benchmark-261231.json) · [复测方法](docs/benchmark.md) · [测试脚本](scripts/benchmark.py)
 
 ## 快捷键
 
@@ -76,7 +102,7 @@ cargo test --release --locked
 python .\scripts\benchmark.py --quick --plume .\target\release\PlumeZip.exe --seven .\vendor\7z.exe
 ```
 
-产物在 `target\release\PlumeZip.exe`。Python 3.12+ 仅用于性能测试。Windows CI 会构建 EXE，运行单元测试、集成测试与小样本命令行校验。
+产物在 `target\release\PlumeZip.exe`。发布版用 `cargo rustc --release --locked --bin PlumeZip -- -C target-feature=+crt-static` 静态链接 C 运行库。Python 3.12+ 仅用于性能测试。Windows CI 会构建 EXE，运行单元测试、集成测试与小样本命令行校验。
 
 ## 开源许可
 
