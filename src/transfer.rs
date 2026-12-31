@@ -152,6 +152,16 @@ pub fn drag_files(paths: &[PathBuf]) -> Result<()> {
 mod tests {
     use super::*;
 
+    fn assert_shell_round_trip(ole: &Ole, paths: &[PathBuf]) -> Result<()> {
+        let actual = read_files(&file_object(ole, paths)?)?;
+        assert_eq!(actual.len(), paths.len());
+        for (returned, expected) in actual.iter().zip(paths) {
+            // Explorer can expand an 8.3 alias in the runner's TEMP path.
+            assert_eq!(returned.canonicalize()?, expected.canonicalize()?);
+        }
+        Ok(())
+    }
+
     #[test]
     fn shell_objects_round_trip_without_changing_clipboard() -> Result<()> {
         let ole = Ole::init()?;
@@ -159,11 +169,10 @@ mod tests {
         let paths = [tmp.path().join("示例 1.txt"), tmp.path().join("图片目录")];
         std::fs::write(&paths[0], b"example")?;
         std::fs::create_dir(&paths[1])?;
-        let data = file_object(&ole, &paths)?;
-        assert_eq!(read_files(&data)?, paths);
+        assert_shell_round_trip(&ole, &paths)?;
         let distinct = [paths[0].clone(), paths[1].join("second.png")];
         std::fs::write(&distinct[1], b"more")?;
-        assert_eq!(read_files(&file_object(&ole, &distinct)?)?, distinct);
+        assert_shell_round_trip(&ole, &distinct)?;
         assert!(file_object(&ole, &[]).is_err());
         assert!(file_object(&ole, &[PathBuf::from("relative")]).is_err());
         Ok(())
